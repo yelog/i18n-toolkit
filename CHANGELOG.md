@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Restored native code folding in Vue files in both display modes while preserving translation previews in templates and scripts.
+
 ## 0.0.9
 
 ### Fixed

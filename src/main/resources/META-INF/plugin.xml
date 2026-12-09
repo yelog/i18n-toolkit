@@ -249,7 +249,8 @@
                              implementationClass="com.github.yelog.i18ntoolkit.folding.I18nFoldingBuilder"/>
         <lang.foldingBuilder language="TypeScript"
                              implementationClass="com.github.yelog.i18ntoolkit.folding.I18nFoldingBuilder"/>
-        <lang.foldingBuilder language="Vue"
+        <!-- Vue inherits HTML folding. Register alongside the native builder to preserve that fallback. -->
+        <lang.foldingBuilder language="HTML"
                              implementationClass="com.github.yelog.i18ntoolkit.folding.I18nFoldingBuilder"/>
         <lang.foldingBuilder language="TypeScript JSX"
                              implementationClass="com.github.yelog.i18ntoolkit.folding.I18nFoldingBuilder"/>
