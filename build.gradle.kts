@@ -145,10 +145,6 @@ tasks {
         gradleVersion = providers.gradleProperty("gradleVersion").get()
     }
 
-    publishPlugin {
-        dependsOn(patchChangelog)
-    }
-
     buildSearchableOptions {
         jvmArgs(
             "-Xmx2g",

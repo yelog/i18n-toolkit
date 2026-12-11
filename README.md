@@ -1,8 +1,8 @@
 # I18n Toolkit
 
 ![Build](https://github.com/yelog/i18n-toolkit/workflows/Build/badge.svg)
-[![Version](https://img.shields.io/jetbrains/plugin/v/MARKETPLACE_ID.svg)](https://plugins.jetbrains.com/plugin/MARKETPLACE_ID)
-[![Downloads](https://img.shields.io/jetbrains/plugin/d/MARKETPLACE_ID.svg)](https://plugins.jetbrains.com/plugin/MARKETPLACE_ID)
+[![GitHub Release](https://img.shields.io/github/v/release/yelog/i18n-toolkit)](https://github.com/yelog/i18n-toolkit/releases/latest)
+[![GitHub Downloads](https://img.shields.io/github/downloads/yelog/i18n-toolkit/total)](https://github.com/yelog/i18n-toolkit/releases)
 
 English | [Chinese README](README.zh-CN.md)
 
@@ -35,6 +35,7 @@ Key features:
 - [Navigation and search](#navigation-and-search)
 - [FAQ](#faq)
 - [Development](#development)
+- [Releasing](#releasing)
 - [License](#license)
 
 ## Features
@@ -212,6 +213,23 @@ Contributions are welcome! Please:
 4. Submit a pull request with clear description
 
 For bug reports or feature requests, please use [GitHub Issues](https://github.com/yelog/i18n-toolkit/issues).
+
+## Releasing
+
+Set `pluginVersion` in `gradle.properties`. Move the relevant entries from `## [Unreleased]` to a matching `## X.Y.Z` section in `CHANGELOG.md`. Gradle writes the version and rendered change notes into the packaged plugin descriptor. Use JDK 21 and Python 3.9 or later to validate the version and its ZIP. The example uses `0.1.0`.
+
+```bash
+VERSION=0.1.0
+python3 scripts/release.py --tag "v$VERSION"
+./gradlew check buildPlugin
+python3 scripts/release.py --tag "v$VERSION" --archive "build/distributions/i18n-toolkit-$VERSION.zip"
+```
+
+Push the reviewed release commit and its annotated `vX.Y.Z` tag. **Auto Release** tests the tagged sources, validates the plugin ZIP, uploads it to a draft, then publishes the GitHub Release. A tag such as `v0.1.0-rc.1` creates a prerelease. Download `i18n-toolkit-X.Y.Z.zip` from **Assets** for **Install Plugin from Disk…** or a manual Marketplace upload. [GitHub Releases](https://github.com/yelog/i18n-toolkit/releases)
+
+To rebuild an existing tag, select **Actions → Auto Release → Run workflow** on a branch containing the workflow and enter the original tag, including historical names such as `0.0.6`. A retry can finish a draft or confirm that an already-published release has its ZIP. For a pull request or main build, download the **Build** workflow artifact and extract the plugin ZIP inside.
+
+The repository skill accepts “Use $i18n-toolkit-release to prepare 0.1.0” for local validation, or “Use $i18n-toolkit-release to publish 0.1.0 to GitHub” to also push and verify the download. [Release skill](.agents/skills/i18n-toolkit-release/SKILL.md)
 
 ## License
 Apache License 2.0. See `LICENSE`.

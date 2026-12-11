@@ -217,8 +217,8 @@ class MyPluginTest : BasePlatformTestCase() {
 ## CI/CD
 
 GitHub Actions workflows in `.github/workflows/`:
-- **build.yml**: Main CI pipeline (build → test → inspect → verify → release draft)
-- **release.yml**: Publish to JetBrains Marketplace
+- **build.yml**: Build the plugin ZIP, run tests, inspect code, and verify compatibility on main and pull requests
+- **auto-release.yml**: Test a version tag, validate the ZIP, and publish it on GitHub Releases. Marketplace uploads are manual. See the [release skill](.agents/skills/i18n-toolkit-release/SKILL.md).
 - **run-ui-tests.yml**: Manual UI test workflow
 
 ---

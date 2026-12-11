@@ -1,69 +1,121 @@
-# Creates a GitHub Release when a version tag (e.g. v0.0.9) is pushed.
-# The release includes:
-#   - The built plugin ZIP as a release asset
-#   - The corresponding changelog section from CHANGELOG.md as release notes
-
-name: Release
+name: Auto Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to package, including historical tags without v'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  RELEASE_HELPER: ${{ github.event_name == 'workflow_dispatch' && '.release-tools/scripts/release.py' || 'scripts/release.py' }}
 
 jobs:
-
   release:
-    name: Build and Release
+    name: Test, package and publish
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-
       - name: Maximize Build Space
         uses: jlumbroso/free-disk-space@v2.0.0
         with:
           tool-cache: false
           large-packages: false
 
-      - name: Fetch Sources
+      - name: Check out tagged sources
         uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
 
-      - name: Get version from tag
-        id: version
-        run: |
-          TAG="${{ github.ref_name }}"
-          VERSION="${TAG#v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+      # Older tags predate scripts/release.py. Use the dispatch revision's
+      # validator while building the sources and reading the notes from the tag.
+      - name: Check out release helper
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/release.py
+          sparse-checkout-cone-mode: false
+          path: .release-tools
+          persist-credentials: false
 
-      - name: Setup Java
+      - name: Validate tag and extract release notes
+        run: python3 "$RELEASE_HELPER" --tag "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: 21
 
-      - name: Setup Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-read-only: true
 
-      - name: Build plugin
-        run: ./gradlew buildPlugin
+      - name: Test and build plugin
+        run: ./gradlew check buildPlugin
 
-      - name: Extract changelog for version
+      - name: Validate installable ZIP
+        id: package
+        shell: bash
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          mkdir -p build/tmp
-          awk -v ver="## $VERSION" '
-            $0 == ver { found=1; next }
-            found && /^## /  { exit }
-            found            { print }
-          ' CHANGELOG.md | sed '/^[[:space:]]*$/d' > build/tmp/release_notes.md
-          echo "--- release notes ---"
-          cat build/tmp/release_notes.md
+          archive="build/distributions/i18n-toolkit-${RELEASE_TAG#v}.zip"
+          python3 "$RELEASE_HELPER" --tag "$RELEASE_TAG" --archive "$archive"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
 
-      - name: Create GitHub Release
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: plugin-${{ env.RELEASE_TAG }}-attempt-${{ github.run_attempt }}
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        shell: bash
         run: |
-          gh release create "${{ github.ref_name }}" \
-            --title "${{ github.ref_name }}" \
-            --notes-file build/tmp/release_notes.md \
-            ./build/distributions/*.zip
+          set -euo pipefail
+          asset="${ARCHIVE##*/}"
+          prerelease=false
+          if [[ "$RELEASE_TAG" == *-* ]]; then prerelease=true; fi
+          notes="$RUNNER_TEMP/release-notes.md"
+          release="$RUNNER_TEMP/release.json"
+          lookup_error="$RUNNER_TEMP/release-error"
+
+          if gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,assets > "$release" 2> "$lookup_error"; then
+            if ! jq -e '.isDraft' "$release" > /dev/null; then
+              if jq -e --arg asset "$asset" --argjson pre "$prerelease" '
+                .isPrerelease == $pre and any(.assets[]; .name == $asset and .state == "uploaded" and .size > 0)
+              ' "$release" > /dev/null; then
+                echo "Release $RELEASE_TAG already contains $asset."
+                exit 0
+              fi
+              echo "::error::Published release $RELEASE_TAG has unexpected assets or prerelease status."
+              exit 1
+            fi
+          elif [[ "$(<"$lookup_error")" == "release not found" ]]; then
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "$RELEASE_TAG" \
+              --prerelease="$prerelease" --notes-file "$notes"
+          else
+            cat "$lookup_error" >&2
+            exit 1
+          fi
+
+          gh release upload "$RELEASE_TAG" "$ARCHIVE" --clobber
+          gh release edit "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file "$notes" \
+            --prerelease="$prerelease" --draft=false

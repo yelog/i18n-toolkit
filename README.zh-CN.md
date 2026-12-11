@@ -1,8 +1,8 @@
 # I18n Toolkit
 
 ![Build](https://github.com/yelog/i18n-toolkit/workflows/Build/badge.svg)
-[![Version](https://img.shields.io/jetbrains/plugin/v/MARKETPLACE_ID.svg)](https://plugins.jetbrains.com/plugin/MARKETPLACE_ID)
-[![Downloads](https://img.shields.io/jetbrains/plugin/d/MARKETPLACE_ID.svg)](https://plugins.jetbrains.com/plugin/MARKETPLACE_ID)
+[![GitHub Release](https://img.shields.io/github/v/release/yelog/i18n-toolkit)](https://github.com/yelog/i18n-toolkit/releases/latest)
+[![GitHub 下载量](https://img.shields.io/github/downloads/yelog/i18n-toolkit/total)](https://github.com/yelog/i18n-toolkit/releases)
 
 [English README](README.md) | 中文说明
 
@@ -23,6 +23,7 @@
 - [搜索与导航](#搜索与导航)
 - [FAQ](#faq)
 - [开发与构建](#开发与构建)
+- [发布版本](#发布版本)
 - [许可证](#许可证)
 
 ## 功能概览
@@ -200,6 +201,23 @@ t('profile.name') // 实际匹配 user.profile.name
 4. 提交带有清晰描述的 Pull Request
 
 如需报告 Bug 或请求功能，请使用 [GitHub Issues](https://github.com/yelog/i18n-toolkit/issues)。
+
+## 发布版本
+
+在 `gradle.properties` 设置 `pluginVersion`，把 `CHANGELOG.md` 中本次要发布的内容从 `## [Unreleased]` 移到对应的 `## X.Y.Z` 下。Gradle 会把版本和更新说明写入安装包内的插件描述文件。本地校验需要 JDK 21 和 Python 3.9 或更高版本，下面以 `0.1.0` 为例。
+
+```bash
+VERSION=0.1.0
+python3 scripts/release.py --tag "v$VERSION"
+./gradlew check buildPlugin
+python3 scripts/release.py --tag "v$VERSION" --archive "build/distributions/i18n-toolkit-$VERSION.zip"
+```
+
+推送发布提交及指向该提交的带注释标签 `vX.Y.Z` 后，**Auto Release** 会测试标签中的代码，校验插件 ZIP，上传到草稿，再公开 GitHub Release。`v0.1.0-rc.1` 这类标签会发布为预发布版。从 **Assets** 下载 `i18n-toolkit-X.Y.Z.zip`，即可在 IDE 中选择 **Install Plugin from Disk…** 安装，也可用同一文件手动上传 Marketplace。[GitHub Releases](https://github.com/yelog/i18n-toolkit/releases)
+
+重建已有标签时，在包含新工作流的分支选择 **Actions → Auto Release → Run workflow**，输入原标签名，也支持 `0.0.6` 这类历史标签。重试可以完成草稿，或确认已公开的 Release 包含预期安装包。要试用某个 PR 或 main 分支构建，可下载对应 **Build** 工作流的产物，解开外层压缩包即可得到插件 ZIP。
+
+在仓库中使用 `$i18n-toolkit-release 准备 0.1.0` 可完成本地打包校验。使用 `$i18n-toolkit-release 发布 0.1.0 到 GitHub` 会继续推送并核实下载结果。[发布技能](.agents/skills/i18n-toolkit-release/SKILL.md)
 
 ## 许可证
 Apache License 2.0，详见 `LICENSE`。

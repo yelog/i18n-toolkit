@@ -1,0 +1,4 @@
+interface:
+  display_name: "I18n Toolkit 发布"
+  short_description: "准备版本与更新日志，校验插件 ZIP，发布到 GitHub 并跟进构建结果"
+  default_prompt: "使用 $i18n-toolkit-release 准备 I18n Toolkit 的下一版，检查提交、更新日志和安装包。"
