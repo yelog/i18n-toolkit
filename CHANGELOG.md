@@ -4,9 +4,12 @@
 
 ## [Unreleased]
 
+## 0.1.0
+
 ### Fixed
 - Restored native code folding in Vue files in both display modes while preserving translation previews in templates and scripts.
 - Fixed Find Usages from JSON translation keys in WebStorm and other IDEs without the Java plugin.
+- Fixed key renames that could overwrite nearby text when a file contained multiple references to the same key.
 
 ### Changed
 - The minimum supported JetBrains IDE version is now 2024.2 (build 242, Java 21).
