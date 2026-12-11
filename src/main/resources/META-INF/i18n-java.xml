@@ -1,5 +1,8 @@
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceInterface="com.github.yelog.i18ntoolkit.service.JavaI18nSupport"
+                            serviceImplementation="com.github.yelog.i18ntoolkit.spring.SpringI18nSupport"/>
+
         <!-- Inlay hints for showing translations inline in Java files -->
         <codeInsight.inlayProvider language="JAVA"
                                    implementationClass="com.github.yelog.i18ntoolkit.spring.JavaI18nInlayHintsProvider"/>

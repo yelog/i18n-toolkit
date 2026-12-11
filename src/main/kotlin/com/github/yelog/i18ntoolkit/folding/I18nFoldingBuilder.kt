@@ -7,15 +7,14 @@ import com.github.yelog.i18ntoolkit.util.I18nNamespaceResolver
 import com.intellij.lang.ASTNode
 import com.intellij.lang.folding.FoldingBuilderEx
 import com.intellij.lang.folding.FoldingDescriptor
-import com.intellij.lang.html.HTMLLanguage
 import com.intellij.lang.javascript.psi.JSCallExpression
 import com.intellij.lang.javascript.psi.JSLiteralExpression
 import com.intellij.lang.javascript.psi.JSReferenceExpression
 import com.intellij.openapi.editor.Document
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.psi.xml.XmlFile
-import com.intellij.psi.xml.XmlTag
 
 class I18nFoldingBuilder : FoldingBuilderEx() {
 
@@ -32,11 +31,12 @@ class I18nFoldingBuilder : FoldingBuilderEx() {
     private val i18nFunctions = setOf("t", "\$t", "i18n", "i18next", "translate", "formatMessage")
 
     override fun buildFoldRegions(root: PsiElement, document: Document, quick: Boolean): Array<FoldingDescriptor> {
-        val scope = if (root.language.isKindOf(HTMLLanguage.INSTANCE)) {
-            if (root !is XmlFile || !root.language.isKindOf("Vue")) return emptyArray()
-            // Embedded scripts and injected interpolations already run their own JS/TS builders.
-            root.document?.children?.firstOrNull { it is XmlTag && it.name == "template" }
-                ?: return emptyArray()
+        val scope = if (root.language.isKindOf("HTML")) {
+            if (root !is PsiFile || !root.language.isKindOf("Vue")) return emptyArray()
+            // Only visit the top-level template. Embedded scripts have their own JS/TS folding pass.
+            root.children.firstNotNullOfOrNull { documentNode ->
+                documentNode.children.firstOrNull { it is PsiNamedElement && it.name == "template" }
+            } ?: return emptyArray()
         } else {
             root
         }
@@ -81,7 +81,7 @@ class I18nFoldingBuilder : FoldingBuilderEx() {
             if (!processedOffsets.add(offset)) continue
 
             // The HTML builder forwards embedded script folds, so carry their default state with the descriptor.
-            descriptors.add(FoldingDescriptor(firstArg.node, firstArg.textRange, null, null, true, emptySet()))
+            descriptors.add(FoldingDescriptor(firstArg.node, firstArg.textRange, null, emptySet(), false, null, true))
         }
 
         return descriptors.toTypedArray()

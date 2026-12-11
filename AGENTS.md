@@ -13,7 +13,7 @@ The plugin provides i18n (internationalization) helper functionality for JetBrai
 |-------------|---------|
 | JDK | 21 (defined in `build.gradle.kts` via `jvmToolchain(21)`) |
 | Gradle | 9.2.1 (use wrapper `./gradlew`) |
-| IntelliJ Platform | 2025.2.5 |
+| IntelliJ Platform | 2024.2 |
 | Kotlin | 2.3.0 |
 
 **Always use the Gradle wrapper** (`./gradlew` on Unix, `gradlew.bat` on Windows).

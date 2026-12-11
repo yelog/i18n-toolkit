@@ -2,7 +2,7 @@ package com.github.yelog.i18ntoolkit.reference
 
 import com.github.yelog.i18ntoolkit.scanner.I18nDirectoryScanner
 import com.github.yelog.i18ntoolkit.service.I18nCacheService
-import com.github.yelog.i18ntoolkit.spring.SpringMessagePatternMatcher
+import com.github.yelog.i18ntoolkit.service.JavaI18nSupport
 import com.github.yelog.i18ntoolkit.util.I18nFunctionResolver
 import com.github.yelog.i18ntoolkit.util.I18nNamespaceResolver
 import com.intellij.json.psi.JsonProperty
@@ -19,7 +19,6 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiRecursiveElementVisitor
 import com.intellij.psi.PsiReference
@@ -244,6 +243,7 @@ class I18nUsageSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Searc
         consumer: Processor<in PsiReference>
     ): Boolean {
         var shouldContinue = true
+        val javaSupport = JavaI18nSupport.getInstance()
         psiFile.accept(object : PsiRecursiveElementVisitor() {
             override fun visitElement(element: PsiElement) {
                 if (!shouldContinue) return
@@ -253,8 +253,9 @@ class I18nUsageSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Searc
                     shouldContinue = checkCallExpression(element, key, consumer)
                     if (!shouldContinue) return
                 }
-                if (element is PsiLiteralExpression) {
-                    shouldContinue = checkJavaLiteralExpression(element, key, consumer)
+                val match = javaSupport?.matchLiteral(element)
+                if (match != null && match.matchesKey(key)) {
+                    shouldContinue = processJavaReference(element, match, consumer)
                     if (!shouldContinue) return
                 }
                 super.visitElement(element)
@@ -306,20 +307,11 @@ class I18nUsageSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Searc
         return true
     }
 
-    private fun checkJavaLiteralExpression(
-        literal: PsiLiteralExpression,
-        key: String,
+    private fun processJavaReference(
+        literal: PsiElement,
+        match: JavaI18nSupport.Literal,
         consumer: Processor<in PsiReference>
     ): Boolean {
-        val stringValue = literal.value as? String ?: return true
-        if (stringValue.isBlank()) return true
-
-        val match = SpringMessagePatternMatcher.extractKey(literal) ?: return true
-        val partialKey = match.key
-        val fullKey = partialKey
-        val isMatch = fullKey == key || partialKey == key || (key.contains('.') && key.endsWith(".$partialKey"))
-        if (!isMatch) return true
-
         val references = literal.references
         if (references.isNotEmpty()) {
             for (ref in references) {
@@ -328,12 +320,7 @@ class I18nUsageSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.Searc
             return true
         }
 
-        val relativeRange = if (match.matchType == SpringMessagePatternMatcher.MatchType.VALIDATION_ANNOTATION) {
-            TextRange(2, 2 + partialKey.length)
-        } else {
-            TextRange(1, partialKey.length + 1)
-        }
-        return consumer.process(I18nKeyReference(literal, relativeRange, fullKey, partialKey))
+        return consumer.process(I18nKeyReference(literal, match.keyRange, match.key))
     }
 
     private fun collectCandidateFiles(project: Project, scope: SearchScope): List<VirtualFile> {

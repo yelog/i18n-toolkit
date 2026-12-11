@@ -77,12 +77,4 @@ class I18nDynamicPluginListener : DynamicPluginListener {
     override fun pluginUnloaded(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
         // No-op: cleanup is handled automatically
     }
-
-    override fun beforePluginsLoaded() {
-        // No-op: we don't need to do anything before plugins load
-    }
-
-    override fun pluginsLoaded() {
-        // No-op: initialization is handled in pluginLoaded()
-    }
 }

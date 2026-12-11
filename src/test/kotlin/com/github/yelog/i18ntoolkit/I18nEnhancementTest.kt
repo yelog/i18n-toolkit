@@ -90,6 +90,15 @@ class I18nEnhancementTest : BasePlatformTestCase() {
     }
 
     fun testRenameI18nKeyUpdatesLocalesAndUsages() {
+        val javaFile = myFixture.tempDirFixture.createFile(
+            "src/Greeting.java",
+            """
+            class Greeting {
+                @NotBlank(message = "{common.greet}")
+                String message = MessageUtils.get("common.greet");
+            }
+            """.trimIndent()
+        )
         myFixture.tempDirFixture.createFile(
             "src/locales/en/common.json",
             """
@@ -154,6 +163,9 @@ class I18nEnhancementTest : BasePlatformTestCase() {
 
         assertTrue("sourceText=$sourceText", sourceText.contains("t('welcome')"))
         assertFalse(sourceText.contains("t('greet')"))
+        val javaText = VfsUtil.loadText(javaFile)
+        assertTrue(javaText.contains("""@NotBlank(message = "{common.welcome}")"""))
+        assertTrue(javaText.contains("""MessageUtils.get("common.welcome")"""))
 
         val translations = cacheService.getAllTranslations("common.welcome")
         assertContainsElements(translations.keys, "en", "zh")

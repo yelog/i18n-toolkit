@@ -310,6 +310,7 @@ class MyPluginTest : BasePlatformTestCase() {
         val references = ReferencesSearch.search(keyLeaf!!).findAll()
         assertTrue(references.isNotEmpty())
         assertTrue(references.any { it.element.containingFile.name == "Demo5.java" })
+        assertTrue(myFixture.findUsages(keyLeaf).any { it.element?.containingFile?.name == "Demo5.java" })
     }
 
     fun testCustomFunctionSeparatorsSupportChinesePunctuation() {

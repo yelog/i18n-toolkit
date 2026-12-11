@@ -7,6 +7,7 @@ import com.intellij.psi.PsiNameValuePair
 import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiMethodCallExpression
 import com.intellij.psi.util.PsiTreeUtil
+import com.github.yelog.i18ntoolkit.service.JavaI18nSupport
 import com.github.yelog.i18ntoolkit.util.I18nFunctionResolver
 
 /**
@@ -44,10 +45,12 @@ object SpringMessagePatternMatcher {
      * Result of pattern matching: the extracted key and the PSI element containing it.
      */
     data class I18nKeyMatch(
-        val key: String,
+        override val key: String,
         val keyElement: PsiLiteralExpression,
         val matchType: MatchType
-    )
+    ) : JavaI18nSupport.Literal {
+        override val isValidationMessage: Boolean get() = matchType == MatchType.VALIDATION_ANNOTATION
+    }
 
     private data class ConfiguredMethodMatchers(
         val simpleMethods: Set<String>,
@@ -218,4 +221,9 @@ object SpringMessagePatternMatcher {
                 normalizedConfigured.substringAfterLast('.') == normalizedMethod
         }
     }
+}
+
+
+internal class SpringI18nSupport : JavaI18nSupport {
+    override fun matchLiteral(element: PsiElement) = SpringMessagePatternMatcher.extractKey(element)
 }

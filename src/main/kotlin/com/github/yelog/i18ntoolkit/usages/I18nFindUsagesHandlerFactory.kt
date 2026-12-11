@@ -3,7 +3,7 @@ package com.github.yelog.i18ntoolkit.usages
 import com.github.yelog.i18ntoolkit.reference.I18nKeyReference
 import com.github.yelog.i18ntoolkit.scanner.I18nDirectoryScanner
 import com.github.yelog.i18ntoolkit.service.I18nCacheService
-import com.github.yelog.i18ntoolkit.spring.SpringMessagePatternMatcher
+import com.github.yelog.i18ntoolkit.service.JavaI18nSupport
 import com.github.yelog.i18ntoolkit.util.I18nFunctionResolver
 import com.github.yelog.i18ntoolkit.util.I18nNamespaceResolver
 import com.intellij.find.findUsages.FindUsagesHandler
@@ -23,7 +23,6 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiRecursiveElementVisitor
 import com.intellij.psi.PsiReference
@@ -355,14 +354,16 @@ class I18nFindUsagesHandlerFactory : FindUsagesHandlerFactory() {
             psiFile: PsiFile,
             usages: MutableList<UsageInfo>
         ) {
+            val javaSupport = JavaI18nSupport.getInstance()
             psiFile.accept(object : PsiRecursiveElementVisitor() {
                 override fun visitElement(element: PsiElement) {
                     ProgressManager.checkCanceled()
                     if (element is JSCallExpression) {
                         checkCallExpression(element, usages)
                     }
-                    if (element is PsiLiteralExpression) {
-                        checkJavaLiteralExpression(element, usages)
+                    val match = javaSupport?.matchLiteral(element)
+                    if (match != null && match.matchesKey(fullKey)) {
+                        usages.add(UsageInfo(I18nKeyReference(element, match.keyRange, match.key)))
                     }
                     super.visitElement(element)
                 }
@@ -400,34 +401,6 @@ class I18nFindUsagesHandlerFactory : FindUsagesHandlerFactory() {
                 val reference = I18nKeyReference(firstArg, relativeRange, resolvedFullKey, partialKey)
                 usages.add(UsageInfo(reference))
             }
-        }
-
-        private fun checkJavaLiteralExpression(
-            literal: PsiLiteralExpression,
-            usages: MutableList<UsageInfo>
-        ) {
-            val stringValue = literal.value as? String ?: return
-            if (stringValue.isBlank()) return
-
-            val match = SpringMessagePatternMatcher.extractKey(literal) ?: return
-            val partialKey = match.key
-            val resolvedFullKey = partialKey
-
-            val isMatch = resolvedFullKey == fullKey || partialKey == fullKey ||
-                    (fullKey.contains('.') && fullKey.endsWith(".$partialKey"))
-            if (!isMatch) return
-
-                thisLogger().debug(
-                    "I18n Toolkit: Java match found - partial: $partialKey, resolved: $resolvedFullKey, searching: $fullKey"
-            )
-
-            val relativeRange = if (match.matchType == SpringMessagePatternMatcher.MatchType.VALIDATION_ANNOTATION) {
-                TextRange(2, 2 + partialKey.length)
-            } else {
-                TextRange(1, partialKey.length + 1)
-            }
-            val reference = I18nKeyReference(literal, relativeRange, resolvedFullKey, partialKey)
-            usages.add(UsageInfo(reference))
         }
     }
 

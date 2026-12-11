@@ -7,11 +7,10 @@ import com.intellij.lang.javascript.psi.JSProperty
 import com.intellij.lang.javascript.psi.JSReferenceExpression
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.util.PsiTreeUtil
 import com.github.yelog.i18ntoolkit.scanner.I18nDirectoryScanner
 import com.github.yelog.i18ntoolkit.service.I18nCacheService
-import com.github.yelog.i18ntoolkit.spring.SpringMessagePatternMatcher
+import com.github.yelog.i18ntoolkit.service.JavaI18nSupport
 
 private val I18N_FUNCTIONS = setOf("t", "\$t", "i18n", "i18next", "translate", "formatMessage")
 
@@ -84,6 +83,7 @@ object I18nKeyExtractor {
 
     private fun findI18nKeyAtOffset(psiFile: PsiElement, offset: Int): I18nKeyCandidate? {
         var element = psiFile.findElementAt(offset)
+        val javaSupport = JavaI18nSupport.getInstance()
 
         while (element != null) {
             if (element is JSCallExpression) {
@@ -95,11 +95,9 @@ object I18nKeyExtractor {
                     return extractI18nKeys(call)
                 }
             }
-            if (element is PsiLiteralExpression && element.value is String) {
-                val javaKey = SpringMessagePatternMatcher.extractKey(element)?.key
-                if (!javaKey.isNullOrBlank()) {
-                    return I18nKeyCandidate(javaKey, javaKey)
-                }
+            val javaKey = javaSupport?.matchLiteral(element)?.key
+            if (javaKey != null) {
+                return I18nKeyCandidate(javaKey, javaKey)
             }
             element = element.parent
         }

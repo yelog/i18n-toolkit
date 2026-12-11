@@ -107,7 +107,7 @@ t('profile.name') // 实际匹配 user.profile.name
 ## 支持范围
 - 语言：JavaScript、TypeScript、Vue、TSX
 - 框架自动识别：vue-i18n、react-i18next、i18next、next-intl、@nuxtjs/i18n、react-intl、spring message
-- IDE：支持所有集成 JavaScript 插件的 JetBrains IDE（IntelliJ IDEA / WebStorm / Rider 等）
+- IDE：集成 JavaScript 插件的 JetBrains IDE 2024.2 及以上版本（IntelliJ IDEA / WebStorm / Rider 等）
 
 限制说明：
 - 缺失 key 的一键创建仅支持 JSON / JS / TS / Properties
@@ -171,12 +171,13 @@ t('profile.name') // 实际匹配 user.profile.name
 ### 环境要求
 - JDK: 21
 - Gradle: 9.2.1（请使用 `./gradlew`）
-- IntelliJ Platform: 2025.2.5
+- IntelliJ Platform: 2024.2
 
 ### 构建命令
 ```bash
 ./gradlew buildPlugin          # 构建可分发的 ZIP 文件
 ./gradlew test                 # 运行测试
+./gradlew testWebStorm         # 在最低支持版本的 WebStorm 上测试 JSON 查找用法和 Vue 折叠
 ./gradlew check                # 运行测试并生成覆盖率报告
 ./gradlew verifyPlugin         # 验证插件兼容性
 ./gradlew runIde               # 启动带插件的 IDE 沙箱

@@ -1,5 +1,6 @@
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.changelog.markdownToHTML
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 
@@ -118,7 +119,9 @@ intellijPlatform {
 
     pluginVerification {
         ides {
+            current()
             recommended()
+            create(IntelliJPlatformType.WebStorm, providers.gradleProperty("webStormVerifierVersion"))
         }
     }
 }
@@ -161,6 +164,23 @@ tasks {
 }
 
 intellijPlatformTesting {
+    testIde {
+        register("testWebStorm") {
+            type = IntelliJPlatformType.WebStorm
+            version = providers.gradleProperty("platformVersion")
+            testFramework(TestFrameworkType.Platform)
+            plugins {
+                bundledPlugin("org.jetbrains.plugins.vue")
+            }
+            task {
+                filter {
+                    includeTestsMatching("*.JsonFindUsagesTest")
+                    includeTestsMatching("*.VueFoldingTest")
+                }
+            }
+        }
+    }
+
     runIde {
         register("runIdeForUiTests") {
             task {

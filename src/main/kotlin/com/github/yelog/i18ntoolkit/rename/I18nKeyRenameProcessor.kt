@@ -4,7 +4,7 @@ import com.github.yelog.i18ntoolkit.model.TranslationEntry
 import com.github.yelog.i18ntoolkit.model.TranslationFileType
 import com.github.yelog.i18ntoolkit.scanner.I18nDirectoryScanner
 import com.github.yelog.i18ntoolkit.service.I18nCacheService
-import com.github.yelog.i18ntoolkit.spring.SpringMessagePatternMatcher
+import com.github.yelog.i18ntoolkit.service.JavaI18nSupport
 import com.github.yelog.i18ntoolkit.util.I18nFunctionResolver
 import com.github.yelog.i18ntoolkit.util.I18nNamespaceResolver
 import com.intellij.notification.NotificationGroupManager
@@ -22,7 +22,6 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiRecursiveElementVisitor
 import com.intellij.psi.search.FilenameIndex
@@ -97,33 +96,6 @@ class I18nKeyRenameProcessor : RenamePsiElementProcessor() {
         }
     }
 
-    private fun renameCodeUsages(
-        project: Project,
-        usages: Array<out UsageInfo>,
-        oldFullKey: String,
-        newFullKey: String
-    ) {
-        val updatedRanges = mutableSetOf<String>()
-
-        for (usage in usages) {
-            val reference = usage.reference ?: continue
-            val refElement = reference.element
-
-            when (refElement) {
-                is JSLiteralExpression -> {
-                    val marker = "${refElement.containingFile.virtualFile?.path}:${refElement.textRange.startOffset}:${refElement.textRange.endOffset}"
-                    if (!updatedRanges.add(marker)) continue
-                    renameJsUsage(refElement, oldFullKey, newFullKey)
-                }
-                is PsiLiteralExpression -> {
-                    val marker = "${refElement.containingFile.virtualFile?.path}:${refElement.textRange.startOffset}:${refElement.textRange.endOffset}"
-                    if (!updatedRanges.add(marker)) continue
-                    renameJavaUsage(refElement, oldFullKey, newFullKey)
-                }
-            }
-        }
-    }
-
     private fun renameCodeUsagesByScan(project: Project, oldFullKey: String, newFullKey: String) {
         val psiManager = PsiManager.getInstance(project)
         val candidates = collectCandidateSourceFiles(project)
@@ -132,14 +104,14 @@ class I18nKeyRenameProcessor : RenamePsiElementProcessor() {
         val oldLeaf = oldFullKey.substringAfterLast('.')
         val jsFunctions = I18nFunctionResolver.getFunctions(project)
 
+        val javaSupport = JavaI18nSupport.getInstance()
         for (file in candidates) {
             val document = FileDocumentManager.getInstance().getDocument(file)
             val fileText = document?.text ?: continue
             if (!mightContainRenameTarget(fileText, oldFullKey, oldLeaf)) continue
 
             val psiFile = psiManager.findFile(file) ?: continue
-            val jsTargets = mutableListOf<Pair<JSLiteralExpression, String>>()
-            val javaTargets = mutableListOf<Pair<PsiLiteralExpression, String>>()
+            val targets = mutableListOf<Pair<PsiElement, String>>()
 
             psiFile.accept(object : PsiRecursiveElementVisitor() {
                 override fun visitElement(element: PsiElement) {
@@ -165,20 +137,15 @@ class I18nKeyRenameProcessor : RenamePsiElementProcessor() {
                                         } else {
                                             newFullKey
                                         }
-                                        jsTargets.add(firstArg to newLiteral)
+                                        targets.add(firstArg to newLiteral)
                                     }
                                 }
                             }
                         }
-                        is PsiLiteralExpression -> {
-                            val match = SpringMessagePatternMatcher.extractKey(element)
+                        else -> {
+                            val match = javaSupport?.matchLiteral(element)
                             if (match != null && match.key == oldFullKey) {
-                                val replacement = if (match.matchType == SpringMessagePatternMatcher.MatchType.VALIDATION_ANNOTATION) {
-                                    "{$newFullKey}"
-                                } else {
-                                    newFullKey
-                                }
-                                javaTargets.add(element to replacement)
+                                targets.add(element to match.valueWithKey(newFullKey))
                             }
                         }
                     }
@@ -186,50 +153,16 @@ class I18nKeyRenameProcessor : RenamePsiElementProcessor() {
                 }
             })
 
-            jsTargets.forEach { (literal, value) -> replaceJsLiteral(literal, value) }
-            javaTargets.forEach { (literal, value) -> replaceJavaLiteral(literal, value) }
+            // Keep the remaining PSI offsets valid when a replacement changes the document length.
+            for ((literal, value) in targets.sortedByDescending { it.first.textRange.startOffset }) {
+                replaceLiteral(literal, value)
+            }
 
             val extension = file.extension?.lowercase()
             if (extension != null && extension != "java") {
                 replaceByRegexFallback(project, psiFile, jsFunctions, oldFullKey, newFullKey)
             }
         }
-    }
-
-    private fun renameJsUsage(literal: JSLiteralExpression, oldFullKey: String, newFullKey: String) {
-        val oldLiteral = literal.stringValue ?: return
-        val callExpr = PsiTreeUtil.getParentOfType(literal, JSCallExpression::class.java) ?: return
-        val resolvedFullKey = I18nNamespaceResolver.getFullKey(callExpr, oldLiteral)
-        val isDirectMatch = resolvedFullKey == oldFullKey
-        val isSuffixMatch = oldFullKey.contains('.') && oldFullKey.endsWith(".$oldLiteral")
-        if (!isDirectMatch && !isSuffixMatch) return
-
-        val namespacePrefix = when {
-            isDirectMatch && resolvedFullKey.endsWith(oldLiteral) -> resolvedFullKey.removeSuffix(oldLiteral)
-            isSuffixMatch -> oldFullKey.removeSuffix(oldLiteral)
-            else -> ""
-        }
-
-        val newLiteral = if (namespacePrefix.isNotEmpty() && newFullKey.startsWith(namespacePrefix)) {
-            newFullKey.removePrefix(namespacePrefix)
-        } else {
-            newFullKey
-        }
-
-        replaceJsLiteral(literal, newLiteral)
-    }
-
-    private fun renameJavaUsage(literal: PsiLiteralExpression, oldFullKey: String, newFullKey: String) {
-        val match = SpringMessagePatternMatcher.extractKey(literal) ?: return
-        if (match.key != oldFullKey) return
-
-        val newLiteral = if (match.matchType == SpringMessagePatternMatcher.MatchType.VALIDATION_ANNOTATION) {
-            "{$newFullKey}"
-        } else {
-            newFullKey
-        }
-
-        replaceJavaLiteral(literal, newLiteral)
     }
 
     private fun renameJsonProperty(project: Project, entry: TranslationEntry, newLeaf: String) {
@@ -290,7 +223,7 @@ class I18nKeyRenameProcessor : RenamePsiElementProcessor() {
         }
     }
 
-    private fun replaceJsLiteral(literal: JSLiteralExpression, newLiteral: String) {
+    private fun replaceLiteral(literal: PsiElement, newLiteral: String) {
         val document = PsiDocumentManager.getInstance(literal.project).getDocument(literal.containingFile) ?: return
         val literalText = literal.text
         val quote = if (literalText.startsWith("'")) '\'' else '"'
@@ -308,18 +241,6 @@ class I18nKeyRenameProcessor : RenamePsiElementProcessor() {
             literal.textRange.startOffset,
             literal.textRange.endOffset,
             "$quote$escaped$quote"
-        )
-    }
-
-    private fun replaceJavaLiteral(literal: PsiLiteralExpression, newLiteral: String) {
-        val document = PsiDocumentManager.getInstance(literal.project).getDocument(literal.containingFile) ?: return
-        val escaped = newLiteral
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-        document.replaceString(
-            literal.textRange.startOffset,
-            literal.textRange.endOffset,
-            "\"$escaped\""
         )
     }
 

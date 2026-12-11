@@ -119,7 +119,7 @@ t('profile.name') // resolves to user.profile.name
 ## Supported scope
 - Languages: JavaScript, TypeScript, Vue, TSX
 - Frameworks (auto-detect): vue-i18n, react-i18next, i18next, next-intl, @nuxtjs/i18n, react-intl, spring message
-- IDEs: JetBrains IDEs with JavaScript support (IntelliJ IDEA, WebStorm, Rider, etc.)
+- IDEs: JetBrains IDEs 2024.2 or later with JavaScript support (IntelliJ IDEA, WebStorm, Rider, etc.)
 
 Limitations:
 - Missing-key quick fix supports JSON / JS / TS / Properties only
@@ -183,12 +183,13 @@ Limitations:
 ### Prerequisites
 - JDK: 21
 - Gradle: 9.2.1 (use `./gradlew`)
-- IntelliJ Platform: 2025.2.5
+- IntelliJ Platform: 2024.2
 
 ### Build Commands
 ```bash
 ./gradlew buildPlugin          # Build distributable ZIP
 ./gradlew test                 # Run tests
+./gradlew testWebStorm         # Test JSON Find Usages and Vue folding on the oldest supported WebStorm
 ./gradlew check                # Run tests with coverage
 ./gradlew verifyPlugin         # Verify plugin compatibility
 ./gradlew runIde               # Launch IDE sandbox with plugin
