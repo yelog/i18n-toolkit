@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## 0.1.1
+
+Changes since the previous stable release, 0.0.9.
+
+### Fixed
+- Vue components keep native code folds in both display modes and show translation folds in replacement mode.
+- Find Usages on JSON translation keys works in WebStorm and other IDEs without the Java plugin.
+- Renaming a key with multiple references in one file preserves the surrounding text.
+
+### Changed
+- The minimum supported JetBrains IDE version is 2024.2 (build 242, Java 21).
+- The Vue folding tests now wait for translation refreshes to finish before highlighting the component.
+
 ## 0.1.0
 
 ### Fixed
