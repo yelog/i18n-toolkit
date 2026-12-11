@@ -2,8 +2,9 @@ package com.github.yelog.i18ntoolkit
 
 import com.intellij.codeInsight.folding.CodeFoldingManager
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.StartupActivityTestUtil
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.github.yelog.i18ntoolkit.service.I18nCacheService
@@ -21,15 +22,18 @@ class VueFoldingTest : BasePlatformTestCase() {
             "src/locales/en.json",
             """{"title":"Title","welcome":"Welcome","greeting":"Hello"}"""
         )
-        val cache = I18nCacheService.getInstance(project)
-        ApplicationManager.getApplication().executeOnPooledThread { cache.refresh() }.get()
-        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-
         val settings = I18nSettingsState.getInstance(project).state
         val previousMode = settings.displayMode
         try {
             settings.displayMode = mode
-            val file = myFixture.configureByFile("folding/Greeting.vue")
+            myFixture.configureByFile("folding/Greeting.vue")
+            // Startup and locale-file changes can queue an editor reparse. Finish both before highlighting.
+            StartupActivityTestUtil.waitForProjectActivitiesToComplete(project)
+            I18nCacheService.getInstance(project).refresh()
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+
+            val file = myFixture.file
             assertEquals("Vue", file.language.id)
             val source = file.text
             // Vue template interpolations receive their folds during the IDE's injected highlighting pass.
